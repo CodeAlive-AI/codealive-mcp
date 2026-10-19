@@ -298,6 +298,17 @@ async def handle_api_error(
                 "Retry: no — CodeAlive must restore service; repeated calls will not help. "
                 "Try: stop retrying and try again later"
             )
+        elif (
+            error_code == 504
+            and problem_type == "https://app.codealive.ai/errors/artifact-query-budget-exceeded"
+            and retryable is False
+        ):
+            error_msg = _enrich(
+                "Artifact query execution budget exceeded (504). "
+                "Retry: no — do not retry the unchanged query. "
+                "Try: ask the administrator to check metadata indexes and database load, "
+                "or narrow the scope if that still answers your question"
+            )
         elif (template := _ERROR_TEMPLATES.get(error_code)) is not None:
             hint = (recovery_hints or {}).get(error_code, template.default_hint)
             error_msg = _enrich(_format_error(template, hint))

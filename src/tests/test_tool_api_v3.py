@@ -333,3 +333,22 @@ async def test_empty_agentic_projection_falls_back_to_structured_content(mock_ge
 
     assert isinstance(result, str)
     assert json.loads(result) == structured
+
+
+@pytest.mark.asyncio
+@patch("tools.tool_api.get_api_key_from_context")
+async def test_artifact_query_timeout_does_not_repeat_backend_request(mock_get_api_key):
+    mock_get_api_key.return_value = LEGACY_API_KEY
+    ctx, client = _context_with_response()
+    client.post.return_value = httpx.Response(
+        504,
+        request=httpx.Request("POST", "https://app.codealive.ai/api/tools/query_artifact_metadata"),
+        json={
+            "type": "https://app.codealive.ai/errors/artifact-query-budget-exceeded",
+            "retryable": False,
+            "requestId": "timeout-trace",
+        },
+    )
+    with pytest.raises(ToolError, match="Retry: no"):
+        await query_artifact_metadata(ctx, "SELECT identifier FROM symbols WHERE name = 'Dto' LIMIT 50")
+    client.post.assert_awaited_once()

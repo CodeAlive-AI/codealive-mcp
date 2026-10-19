@@ -298,3 +298,20 @@ def test_format_data_source_names_empty():
     assert format_data_source_names(None) == []
     assert format_data_source_names([]) == []
     assert format_data_source_names([None, "", {}]) == []
+
+
+@pytest.mark.asyncio
+async def test_artifact_query_budget_exceeded_is_not_retried():
+    ctx = MagicMock()
+    ctx.error = AsyncMock()
+    body = json.dumps({
+        "type": "https://app.codealive.ai/errors/artifact-query-budget-exceeded",
+        "status": 504, "retryable": False, "requestId": "query-trace",
+        "detail": "ArtifactQuery exceeded its execution budget.",
+    })
+    with pytest.raises(ToolError) as error:
+        await handle_api_error(ctx, _make_http_error(504, body), "query metadata")
+    assert "Retry: no" in str(error.value)
+    assert "unchanged query" in str(error.value)
+    assert "query-trace" in str(error.value)
+    assert "Retry: yes" not in str(error.value)
